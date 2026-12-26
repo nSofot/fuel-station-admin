@@ -78,7 +78,7 @@ type NavigationGroupProps = {
 const fuelOperations: NavigationItem[] = [
   {
     label: "Fuel Products & Prices",
-    href: "/dashboard/fuel/products",
+    href: "/dashboard/fuel/products?pageNumber=1&pageSize=10",
     icon: Fuel,
   },
   {
@@ -121,7 +121,7 @@ const fuelOperations: NavigationItem[] = [
 const businessManagement: NavigationItem[] = [
   {
     label: "Customers & Credit",
-    href: "/dashboard/customers",
+    href: "/dashboard/customer",
     icon: UsersRound,
   },
   {
@@ -177,7 +177,7 @@ const finance: NavigationItem[] = [
 const people: NavigationItem[] = [
   {
     label: "Employees",
-    href: "/dashboard/employees",
+    href: "/dashboard/employee",
     icon: ContactRound,
   },
   {

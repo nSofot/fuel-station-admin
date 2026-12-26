@@ -1,0 +1,668 @@
+
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import toast from "react-hot-toast";
+
+import api from "@/lib/api";
+
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+
+import {
+  Building2,
+  ArrowLeft,
+  Save,
+  Loader2,
+  UserRound,
+  Phone,
+  Mail,
+  MapPin,
+  Star,
+  CheckCircle2,
+  XCircle,
+  Info,
+} from "lucide-react";
+
+// ----------------------------------------------------
+// Form Type
+// ----------------------------------------------------
+
+type SupplierFormData = {
+  supplierCode: string;
+  name: string;
+  contactPerson: string;
+  phone: string;
+  email: string;
+  address: string;
+  isPrimary: boolean;
+  isActive: boolean;
+};
+
+// ----------------------------------------------------
+// Add Supplier Page
+// ----------------------------------------------------
+
+export default function AddSupplierPage() {
+  const router = useRouter();
+
+  // Form state
+
+  const [formData, setFormData] = useState<SupplierFormData>({
+    supplierCode: "",
+    name: "",
+    contactPerson: "",
+    phone: "",
+    email: "",
+    address: "",
+    isPrimary: false,
+    isActive: true,
+  });
+
+  const [loading, setLoading] = useState(false);
+
+  // --------------------------------------------------
+  // Handle Input Changes
+  // --------------------------------------------------
+
+  const handleChange = (
+    event: React.ChangeEvent<
+      HTMLInputElement | HTMLTextAreaElement
+    >
+  ) => {
+    const { name, value } = event.target;
+
+    setFormData((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+  };
+
+  // --------------------------------------------------
+  // Handle Checkbox Changes
+  // --------------------------------------------------
+
+  const handleCheckboxChange = (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const { name, checked } = event.target;
+
+    setFormData((previous) => ({
+      ...previous,
+      [name]: checked,
+    }));
+  };
+
+  // --------------------------------------------------
+  // Reset Form
+  // --------------------------------------------------
+
+  const resetForm = () => {
+    setFormData({
+      supplierCode: "",
+      name: "",
+      contactPerson: "",
+      phone: "",
+      email: "",
+      address: "",
+      isPrimary: false,
+      isActive: true,
+    });
+  };
+
+  // --------------------------------------------------
+  // Submit Supplier
+  // --------------------------------------------------
+
+  const handleSubmit = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+
+    // Required field validation
+
+    if (!formData.supplierCode.trim()) {
+      toast.error("Supplier code is required.");
+      return;
+    }
+
+    if (!formData.name.trim()) {
+      toast.error("Supplier name is required.");
+      return;
+    }
+
+    // Email validation
+
+    if (formData.email.trim()) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+      if (!emailRegex.test(formData.email.trim())) {
+        toast.error("Please enter a valid email address.");
+        return;
+      }
+    }
+
+    try {
+      setLoading(true);
+
+      // Prepare API payload
+
+      const payload = {
+        supplierCode: formData.supplierCode.trim().toUpperCase(),
+        name: formData.name.trim(),
+        contactPerson: formData.contactPerson.trim() || null,
+        phone: formData.phone.trim() || null,
+        email: formData.email.trim().toLowerCase() || null,
+        address: formData.address.trim() || null,
+        isPrimary: formData.isPrimary,
+        isActive: formData.isActive,
+      };
+
+      // POST Supplier API
+
+      const response = await api.post(
+        "/api/supplier",
+        payload
+      );
+
+      toast.success(
+        response.data.message ||
+          "Supplier created successfully."
+      );
+
+      // Navigate to supplier listing
+
+      router.push("/dashboard/suppliers");
+
+      router.refresh();
+
+    } catch (error: any) {
+      console.error("Add Supplier Error:", error);
+
+      toast.error(
+        error.response?.data?.message ||
+          "Failed to create supplier."
+      );
+
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // --------------------------------------------------
+  // Page UI
+  // --------------------------------------------------
+
+  return (
+    <div className="flex min-h-full w-full flex-col gap-5 p-2 sm:p-4">
+
+      {/* ============================================ */}
+      {/* Page Header */}
+      {/* ============================================ */}
+
+      <div className="rounded-xl border bg-background p-4 sm:p-6">
+
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+
+          <div className="flex items-start gap-3">
+
+            <div className="rounded-xl bg-primary/10 p-3">
+              <Building2 className="h-7 w-7 text-primary" />
+            </div>
+
+            <div className="space-y-1">
+
+              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                Add Supplier
+              </h1>
+
+              <p className="text-sm text-muted-foreground">
+                Register a new fuel supplier and manage supplier information.
+              </p>
+
+            </div>
+
+          </div>
+
+          <Link href="/dashboard/suppliers">
+
+            <Button
+              variant="outline"
+              className="w-full gap-2 sm:w-auto"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to Suppliers
+            </Button>
+
+          </Link>
+
+        </div>
+
+      </div>
+
+      {/* ============================================ */}
+      {/* Supplier Form */}
+      {/* ============================================ */}
+
+      <form onSubmit={handleSubmit} className="space-y-5">
+
+        {/* ========================================== */}
+        {/* Supplier Information */}
+        {/* ========================================== */}
+
+        <div className="rounded-xl border bg-background">
+
+          <div className="border-b p-4 sm:p-5">
+
+            <div className="flex items-center gap-2">
+
+              <Building2 className="h-5 w-5 text-primary" />
+
+              <h2 className="text-lg font-semibold">
+                Supplier Information
+              </h2>
+
+            </div>
+
+            <p className="mt-1 text-sm text-muted-foreground">
+              Enter the basic supplier identification details.
+            </p>
+
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 p-4 sm:grid-cols-2 sm:p-5">
+
+            {/* Supplier Code */}
+
+            <div className="space-y-2">
+
+              <label
+                htmlFor="supplierCode"
+                className="text-sm font-medium"
+              >
+                Supplier Code <span className="text-destructive">*</span>
+              </label>
+
+              <input
+                id="supplierCode"
+                name="supplierCode"
+                type="text"
+                placeholder="e.g. SUP-001"
+                value={formData.supplierCode}
+                onChange={handleChange}
+                maxLength={30}
+                required
+                disabled={loading}
+                className="h-10 w-full rounded-md border bg-background px-3 text-sm uppercase outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-50"
+              />
+
+              <p className="text-xs text-muted-foreground">
+                Enter a unique supplier identification code.
+              </p>
+
+            </div>
+
+            {/* Supplier Name */}
+
+            <div className="space-y-2">
+
+              <label
+                htmlFor="name"
+                className="text-sm font-medium"
+              >
+                Supplier Name <span className="text-destructive">*</span>
+              </label>
+
+              <input
+                id="name"
+                name="name"
+                type="text"
+                placeholder="Enter supplier name"
+                value={formData.name}
+                onChange={handleChange}
+                maxLength={150}
+                required
+                disabled={loading}
+                className="h-10 w-full rounded-md border bg-background px-3 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-50"
+              />
+
+            </div>
+
+          </div>
+
+        </div>
+
+        {/* ========================================== */}
+        {/* Contact Information */}
+        {/* ========================================== */}
+
+        <div className="rounded-xl border bg-background">
+
+          <div className="border-b p-4 sm:p-5">
+
+            <div className="flex items-center gap-2">
+
+              <UserRound className="h-5 w-5 text-primary" />
+
+              <h2 className="text-lg font-semibold">
+                Contact Information
+              </h2>
+
+            </div>
+
+            <p className="mt-1 text-sm text-muted-foreground">
+              Enter supplier representative and communication details.
+            </p>
+
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 p-4 sm:grid-cols-2 sm:p-5">
+
+            {/* Contact Person */}
+
+            <div className="space-y-2">
+
+              <label
+                htmlFor="contactPerson"
+                className="flex items-center gap-2 text-sm font-medium"
+              >
+                <UserRound className="h-4 w-4 text-muted-foreground" />
+                Contact Person
+              </label>
+
+              <input
+                id="contactPerson"
+                name="contactPerson"
+                type="text"
+                placeholder="Enter contact person's name"
+                value={formData.contactPerson}
+                onChange={handleChange}
+                maxLength={100}
+                disabled={loading}
+                className="h-10 w-full rounded-md border bg-background px-3 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-50"
+              />
+
+            </div>
+
+            {/* Phone */}
+
+            <div className="space-y-2">
+
+              <label
+                htmlFor="phone"
+                className="flex items-center gap-2 text-sm font-medium"
+              >
+                <Phone className="h-4 w-4 text-muted-foreground" />
+                Phone Number
+              </label>
+
+              <input
+                id="phone"
+                name="phone"
+                type="tel"
+                placeholder="e.g. 0112345678"
+                value={formData.phone}
+                onChange={handleChange}
+                maxLength={30}
+                disabled={loading}
+                className="h-10 w-full rounded-md border bg-background px-3 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-50"
+              />
+
+            </div>
+
+            {/* Email */}
+
+            <div className="space-y-2">
+
+              <label
+                htmlFor="email"
+                className="flex items-center gap-2 text-sm font-medium"
+              >
+                <Mail className="h-4 w-4 text-muted-foreground" />
+                Email Address
+              </label>
+
+              <input
+                id="email"
+                name="email"
+                type="email"
+                placeholder="supplier@example.com"
+                value={formData.email}
+                onChange={handleChange}
+                maxLength={150}
+                disabled={loading}
+                className="h-10 w-full rounded-md border bg-background px-3 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-50"
+              />
+
+            </div>
+
+            {/* Address */}
+
+            <div className="space-y-2 sm:col-span-2">
+
+              <label
+                htmlFor="address"
+                className="flex items-center gap-2 text-sm font-medium"
+              >
+                <MapPin className="h-4 w-4 text-muted-foreground" />
+                Supplier Address
+              </label>
+
+              <textarea
+                id="address"
+                name="address"
+                placeholder="Enter supplier address"
+                value={formData.address}
+                onChange={handleChange}
+                maxLength={500}
+                rows={3}
+                disabled={loading}
+                className="w-full resize-y rounded-md border bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-50"
+              />
+
+            </div>
+
+          </div>
+
+        </div>
+
+        {/* ========================================== */}
+        {/* Supplier Settings */}
+        {/* ========================================== */}
+
+        <div className="rounded-xl border bg-background">
+
+          <div className="border-b p-4 sm:p-5">
+
+            <div className="flex items-center gap-2">
+
+              <Star className="h-5 w-5 text-primary" />
+
+              <h2 className="text-lg font-semibold">
+                Supplier Settings
+              </h2>
+
+            </div>
+
+            <p className="mt-1 text-sm text-muted-foreground">
+              Configure supplier priority and account status.
+            </p>
+
+          </div>
+
+          <div className="space-y-4 p-4 sm:p-5">
+
+            {/* Primary Supplier */}
+
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors hover:bg-muted/30">
+
+              <input
+                type="checkbox"
+                name="isPrimary"
+                checked={formData.isPrimary}
+                onChange={handleCheckboxChange}
+                disabled={loading}
+                className="mt-1 h-4 w-4 accent-primary"
+              />
+
+              <div className="flex-1">
+
+                <div className="flex flex-wrap items-center gap-2">
+
+                  <span className="text-sm font-semibold">
+                    Primary Supplier
+                  </span>
+
+                  {formData.isPrimary && (
+                    <Badge className="gap-1">
+                      <Star className="h-3 w-3" />
+                      Primary
+                    </Badge>
+                  )}
+
+                </div>
+
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Mark this supplier as the primary fuel supplier.
+                  Primary suppliers will appear first in the supplier list.
+                </p>
+
+              </div>
+
+            </label>
+
+            {/* Active Status */}
+
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors hover:bg-muted/30">
+
+              <input
+                type="checkbox"
+                name="isActive"
+                checked={formData.isActive}
+                onChange={handleCheckboxChange}
+                disabled={loading}
+                className="mt-1 h-4 w-4 accent-primary"
+              />
+
+              <div className="flex-1">
+
+                <div className="flex flex-wrap items-center gap-2">
+
+                  <span className="text-sm font-semibold">
+                    Active Supplier
+                  </span>
+
+                  {formData.isActive ? (
+                    <Badge className="gap-1">
+                      <CheckCircle2 className="h-3 w-3" />
+                      Active
+                    </Badge>
+                  ) : (
+                    <Badge variant="secondary" className="gap-1">
+                      <XCircle className="h-3 w-3" />
+                      Inactive
+                    </Badge>
+                  )}
+
+                </div>
+
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Active suppliers can be selected for new supplier-related
+                  transactions. Inactive suppliers remain in historical records.
+                </p>
+
+              </div>
+
+            </label>
+
+          </div>
+
+        </div>
+
+        {/* ========================================== */}
+        {/* Information Note */}
+        {/* ========================================== */}
+
+        <div className="flex items-start gap-3 rounded-lg border border-primary/20 bg-primary/5 p-4">
+
+          <Info className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+
+          <div className="space-y-1">
+
+            <p className="text-sm font-semibold">
+              Important Information
+            </p>
+
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Supplier code must be unique. Supplier details can be updated
+              later. Existing purchase orders, fuel deliveries and payment
+              records should be preserved when changing supplier status.
+            </p>
+
+          </div>
+
+        </div>
+
+        {/* ========================================== */}
+        {/* Form Actions */}
+        {/* ========================================== */}
+
+        <div className="flex flex-col-reverse justify-end gap-3 sm:flex-row">
+
+          {/* Cancel */}
+
+          <Link href="/dashboard/suppliers">
+
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full sm:w-auto"
+              disabled={loading}
+            >
+              Cancel
+            </Button>
+
+          </Link>
+
+          {/* Reset */}
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={resetForm}
+            disabled={loading}
+          >
+            Reset Form
+          </Button>
+
+          {/* Submit */}
+
+          <Button
+            type="submit"
+            className="gap-2 sm:min-w-40"
+            disabled={loading}
+          >
+
+            {loading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Saving Supplier...
+              </>
+            ) : (
+              <>
+                <Save className="h-4 w-4" />
+                Save Supplier
+              </>
+            )}
+
+          </Button>
+
+        </div>
+
+      </form>
+
+    </div>
+  );
+}
