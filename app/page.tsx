@@ -125,10 +125,10 @@ export default function Home() {
                         Admin Portal
                     </p>
 
-                    <p className="text-sm text-muted-foreground">
+                    {/* <p className="text-sm text-muted-foreground">
                         Enter your username, phone number or email
                         and password to sign in.
-                    </p>
+                    </p> */}
 
                 </CardHeader>
 

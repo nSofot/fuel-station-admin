@@ -121,12 +121,12 @@ const fuelOperations: NavigationItem[] = [
 const businessManagement: NavigationItem[] = [
   {
     label: "Customers & Credit",
-    href: "/dashboard/customer",
+    href: "/dashboard/customer?pageNumber=1&pageSize=10",
     icon: UsersRound,
   },
   {
     label: "Suppliers",
-    href: "/dashboard/suppliers",
+    href: "/dashboard/suppliers?pageNumber=1&pageSize=10",
     icon: Building2,
   },
 ];
@@ -177,7 +177,7 @@ const finance: NavigationItem[] = [
 const people: NavigationItem[] = [
   {
     label: "Employees",
-    href: "/dashboard/employee",
+    href: "/dashboard/employee?pageNumber=1&pageSize=10",
     icon: ContactRound,
   },
   {
@@ -190,7 +190,7 @@ const people: NavigationItem[] = [
 const administration: NavigationItem[] = [
   {
     label: "Users & Roles",
-    href: "/dashboard/administration/users",
+    href: "/dashboard/administration/users?pageNumber=1&pageSize=10",
     icon: UsersRound,
   },
   {

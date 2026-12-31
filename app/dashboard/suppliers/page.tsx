@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  Suspense,
-  useCallback,
-  useEffect,
-  useState,
-  type FormEvent,
-} from "react";
-
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import toast from "react-hot-toast";
@@ -42,26 +35,21 @@ import {
   Plus,
   RefreshCw,
   Pen,
-  Phone,
-  Mail,
-  UserRound,
-  MapPin,
-  Fuel,
-  Truck,
-  Wallet,
-  Star,
-  Search,
-  X,
   Trash2,
   AlertTriangle,
   Loader2,
+  X,
   CheckCircle2,
-  XCircle,
+  ShieldAlert,
+  Truck,
+  CreditCard,
+  ShoppingCart,
+  Star,
 } from "lucide-react";
 
-// ----------------------------------------------------
-// Supplier Type
-// ----------------------------------------------------
+// --------------------------------------------------
+// Types
+// --------------------------------------------------
 
 type Supplier = {
   id: string;
@@ -75,17 +63,12 @@ type Supplier = {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
-
   _count: {
     purchaseOrders: number;
     deliveries: number;
     payments: number;
   };
 };
-
-// ----------------------------------------------------
-// Pagination Type
-// ----------------------------------------------------
 
 type PaginationInfo = {
   pageNumber: number;
@@ -94,13 +77,13 @@ type PaginationInfo = {
   totalPages: number;
 };
 
-// ----------------------------------------------------
-// Supplier Page
-// ----------------------------------------------------
+// --------------------------------------------------
+// Supplier Management Page
+// --------------------------------------------------
 
 function SupplierPage() {
-  const router = useRouter();
   const parameters = useSearchParams();
+  const router = useRouter();
 
   // --------------------------------------------------
   // URL Parameters
@@ -111,7 +94,6 @@ function SupplierPage() {
   const pageSize = Math.max(1, Number(parameters.get("pageSize") || 10));
 
   const search = parameters.get("search") || "";
-
   const active = parameters.get("isActive") || "all";
 
   // --------------------------------------------------
@@ -128,28 +110,25 @@ function SupplierPage() {
   });
 
   const [loading, setLoading] = useState(true);
-
   const [searchInput, setSearchInput] = useState(search);
 
-  // Delete states
+  // Delete confirmation states
 
   const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(
     null,
   );
 
-  const [deleteConfirmationName, setDeleteConfirmationName] = useState("");
+  const [confirmSupplierName, setConfirmSupplierName] = useState("");
 
-  const [deletingSupplierId, setDeletingSupplierId] = useState<string | null>(
-    null,
-  );
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // --------------------------------------------------
-  // Name Verification
+  // Supplier Name Verification
   // --------------------------------------------------
 
   const isSupplierNameMatched =
     selectedSupplier !== null &&
-    deleteConfirmationName.trim().toLowerCase() ===
+    confirmSupplierName.trim().toLowerCase() ===
       selectedSupplier.name.trim().toLowerCase();
 
   // --------------------------------------------------
@@ -172,27 +151,38 @@ function SupplierPage() {
         params: {
           pageNumber: currentPage,
           pageSize,
-
-          ...(search && { search }),
-
-          ...(active !== "all" && {
-            isActive: active,
-          }),
+          ...(search ? { search } : {}),
+          ...(active !== "all" ? { isActive: active } : {}),
         },
       });
 
-      setSuppliers(response.data.suppliers || []);
+      const supplierData = response.data?.suppliers;
+      const paginationData = response.data?.pagination;
 
-      setPagination(
-        response.data.pagination || {
-          pageNumber: currentPage,
-          pageSize,
-          totalCount: 0,
-          totalPages: 0,
-        },
-      );
+      if (!Array.isArray(supplierData)) {
+        throw new Error("Invalid supplier response from server.");
+      }
+
+      // console.log("Fetched suppliers:", supplierData.length);
+
+      setSuppliers(supplierData);
+
+      setPagination({
+        pageNumber: Number(paginationData?.pageNumber ?? currentPage),
+        pageSize: Number(paginationData?.pageSize ?? pageSize),
+        totalCount: Number(paginationData?.totalCount ?? 0),
+        totalPages: Number(paginationData?.totalPages ?? 0),
+      });
     } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to load suppliers.");
+      // console.error("Supplier Fetch Error:", error);
+
+      setSuppliers([]);
+
+      toast.error(
+        error.response?.data?.message ||
+          error.message ||
+          "Failed to load suppliers.",
+      );
     } finally {
       setLoading(false);
     }
@@ -203,114 +193,51 @@ function SupplierPage() {
   }, [fetchSuppliers]);
 
   // --------------------------------------------------
-  // Delete Supplier
-  // --------------------------------------------------
-
-  const handleDeleteSupplier = async () => {
-    if (!selectedSupplier) return;
-
-    const supplier = selectedSupplier;
-
-    // Verify supplier name
-
-    if (
-      deleteConfirmationName.trim().toLowerCase() !==
-      supplier.name.trim().toLowerCase()
-    ) {
-      toast.error("Supplier name does not match.");
-      return;
-    }
-
-    try {
-      setDeletingSupplierId(supplier.id);
-
-      const response = await api.delete(
-        `/api/supplier?id=${encodeURIComponent(supplier.id)}`,
-      );
-
-      toast.success(
-        response.data.message || "Supplier moved to deleted records.",
-      );
-
-      setSelectedSupplier(null);
-      setDeleteConfirmationName("");
-
-      await fetchSuppliers();
-    } catch (error: any) {
-      toast.error(
-        error.response?.data?.message || "Failed to delete supplier.",
-      );
-    } finally {
-      setDeletingSupplierId(null);
-    }
-  };
-
-  // --------------------------------------------------
-  // Open Delete Dialog
-  // --------------------------------------------------
-
-  const openDeleteDialog = (supplier: Supplier) => {
-    setDeleteConfirmationName("");
-    setSelectedSupplier(supplier);
-  };
-
-  // --------------------------------------------------
-  // Close Delete Dialog
-  // --------------------------------------------------
-
-  const closeDeleteDialog = () => {
-    if (deletingSupplierId !== null) return;
-
-    setSelectedSupplier(null);
-    setDeleteConfirmationName("");
-  };
-
-  // --------------------------------------------------
   // Search Suppliers
   // --------------------------------------------------
 
-  const handleSearch = (event: FormEvent<HTMLFormElement>) => {
+  const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    const params = new URLSearchParams();
+    const query = new URLSearchParams();
 
-    params.set("pageNumber", "1");
-    params.set("pageSize", String(pageSize));
+    query.set("pageNumber", "1");
+    query.set("pageSize", String(pageSize));
 
     if (searchInput.trim()) {
-      params.set("search", searchInput.trim());
+      query.set("search", searchInput.trim());
     }
 
     if (active !== "all") {
-      params.set("isActive", active);
+      query.set("isActive", active);
     }
 
-    router.push(`/dashboard/suppliers?${params.toString()}`);
+    router.push(`/dashboard/suppliers?${query.toString()}`);
   };
 
   // --------------------------------------------------
-  // Filter Suppliers
+  // Filter Suppliers by Status
   // --------------------------------------------------
 
   const handleStatusFilter = (value: string) => {
-    const params = new URLSearchParams();
+    const query = new URLSearchParams();
 
-    params.set("pageNumber", "1");
-    params.set("pageSize", String(pageSize));
+    query.set("pageNumber", "1");
+    query.set("pageSize", String(pageSize));
 
     if (search) {
-      params.set("search", search);
+      query.set("search", search);
     }
 
     if (value !== "all") {
-      params.set("isActive", value);
+      query.set("isActive", value);
     }
 
-    router.push(`/dashboard/suppliers?${params.toString()}`);
+    router.push(`/dashboard/suppliers?${query.toString()}`);
   };
 
   // --------------------------------------------------
-  // Clear Search and Filters
+  // Clear Filters
   // --------------------------------------------------
 
   const clearFilters = () => {
@@ -320,29 +247,81 @@ function SupplierPage() {
   };
 
   // --------------------------------------------------
+  // Open Delete Dialog
+  // --------------------------------------------------
+
+  const openDeleteDialog = (supplier: Supplier) => {
+    setConfirmSupplierName("");
+    setSelectedSupplier(supplier);
+  };
+
+  // --------------------------------------------------
+  // Close Delete Dialog
+  // --------------------------------------------------
+
+  const closeDeleteDialog = () => {
+    if (deletingId !== null) return;
+
+    setSelectedSupplier(null);
+    setConfirmSupplierName("");
+  };
+
+  // --------------------------------------------------
+  // Delete Supplier
+  // --------------------------------------------------
+
+  const handleDeleteSupplier = async () => {
+    if (!selectedSupplier || !isSupplierNameMatched) {
+      toast.error("Please enter the correct supplier name.");
+      return;
+    }
+
+    const supplierId = selectedSupplier.id;
+
+    try {
+      setDeletingId(supplierId);
+
+      const response = await api.delete("/api/supplier", {
+        params: {
+          id: supplierId,
+        },
+      });
+
+      toast.success(response.data.message || "Supplier deleted successfully.");
+
+      setSelectedSupplier(null);
+      setConfirmSupplierName("");
+
+      await fetchSuppliers();
+    } catch (error: any) {
+      toast.error(
+        error.response?.data?.message || "Failed to delete supplier.",
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  // --------------------------------------------------
   // Pagination URL
   // --------------------------------------------------
 
   const pageHref = (pageNumber: number) => {
-    const params = new URLSearchParams();
+    const query = new URLSearchParams();
 
-    params.set("pageNumber", String(pageNumber));
-    params.set("pageSize", String(pageSize));
+    query.set("pageSize", String(pageSize));
+    query.set("pageNumber", String(pageNumber));
 
     if (search) {
-      params.set("search", search);
+      query.set("search", search);
     }
 
     if (active !== "all") {
-      params.set("isActive", active);
+      query.set("isActive", active);
     }
 
-    return `/dashboard/suppliers?${params.toString()}`;
+    return `/dashboard/suppliers?${query.toString()}`;
   };
-
-  // --------------------------------------------------
-  // Visible Pagination Pages
-  // --------------------------------------------------
 
   const visiblePages = Array.from(
     { length: pagination.totalPages },
@@ -372,14 +351,10 @@ function SupplierPage() {
 
   return (
     <div className="flex min-h-full w-full flex-col gap-5 p-2 sm:p-4">
-      {/* ============================================ */}
       {/* Page Header */}
-      {/* ============================================ */}
 
       <div className="rounded-xl border bg-background p-4 sm:p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          {/* Page Title */}
-
           <div className="flex items-start gap-3">
             <div className="rounded-xl bg-primary/10 p-3">
               <Building2 className="h-7 w-7 text-primary" />
@@ -391,13 +366,10 @@ function SupplierPage() {
               </h1>
 
               <p className="text-sm text-muted-foreground">
-                Manage fuel suppliers, contact information and supplier
-                activities.
+                Manage suppliers, contact information and supplier records.
               </p>
             </div>
           </div>
-
-          {/* Header Actions */}
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             {/* Total Suppliers */}
@@ -431,7 +403,7 @@ function SupplierPage() {
               size="icon"
               onClick={fetchSuppliers}
               disabled={loading}
-              title="Refresh suppliers"
+              title="Refresh"
             >
               <RefreshCw
                 className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
@@ -450,72 +422,89 @@ function SupplierPage() {
         </div>
       </div>
 
-      {/* ============================================ */}
       {/* Search and Filters */}
-      {/* ============================================ */}
 
-      <div className="rounded-xl border bg-background p-4">
-        <form
-          onSubmit={handleSearch}
-          className="flex flex-col gap-3 sm:flex-row sm:items-center"
-        >
-          {/* Search Input */}
+      <div className="rounded-lg border bg-background p-4">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          {/* Search */}
 
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <form
+            onSubmit={handleSearch}
+            className="flex w-full flex-col gap-2 sm:flex-row lg:max-w-xl"
+          >
+            <div className="flex-1">
+              <label
+                htmlFor="supplier-search"
+                className="mb-2 block text-sm font-medium"
+              >
+                Search Suppliers
+              </label>
 
-            <input
-              type="text"
-              placeholder="Search supplier code, name, contact, phone or email..."
-              value={searchInput}
-              onChange={(event) => setSearchInput(event.target.value)}
-              className="h-10 w-full rounded-md border bg-background pl-10 pr-4 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary"
-            />
-          </div>
+              <input
+                id="supplier-search"
+                type="text"
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder="Search by supplier code or name..."
+                className="h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
+
+            <Button type="submit" className="sm:mt-7">
+              Search
+            </Button>
+          </form>
 
           {/* Status Filter */}
 
-          <select
-            value={active}
-            onChange={(event) => handleStatusFilter(event.target.value)}
-            className="h-10 rounded-md border bg-background px-3 text-sm outline-none focus:border-primary sm:w-44"
-          >
-            <option value="all">All Suppliers</option>
-            <option value="true">Active Suppliers</option>
-            <option value="false">Inactive Suppliers</option>
-          </select>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <div>
+              <label
+                htmlFor="supplier-status"
+                className="mb-2 block text-sm font-medium"
+              >
+                Supplier Status
+              </label>
 
-          {/* Search Button */}
+              <select
+                id="supplier-status"
+                value={active}
+                onChange={(event) => handleStatusFilter(event.target.value)}
+                className="h-10 w-full min-w-[150px] rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="all">All Suppliers</option>
+                <option value="true">Active</option>
+                <option value="false">Inactive</option>
+              </select>
+            </div>
 
-          <Button type="submit" className="gap-2">
-            <Search className="h-4 w-4" />
-            Search
-          </Button>
-
-          {/* Clear Filters */}
-
-          {(search || active !== "all" || searchInput) && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={clearFilters}
-              className="gap-2"
-            >
-              <X className="h-4 w-4" />
-              Clear
+            <Button variant="outline" onClick={clearFilters} className="h-10">
+              Clear Filters
             </Button>
-          )}
-        </form>
+          </div>
+        </div>
+
+        {(search || active !== "all") && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span>Active filters:</span>
+
+            {search && <Badge variant="secondary">Search: {search}</Badge>}
+
+            {active !== "all" && (
+              <Badge variant="secondary">
+                Status: {active === "true" ? "Active" : "Inactive"}
+              </Badge>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* ============================================ */}
       {/* Supplier Table */}
-      {/* ============================================ */}
 
       <div className="w-full overflow-x-auto rounded-lg border bg-background">
-        <Table className="min-w-[1200px]">
+        <Table className="min-w-[1250px]">
           <TableCaption className="py-4">
-            A list of registered fuel suppliers.
+            A list of registered suppliers.
           </TableCaption>
 
           <TableHeader className="bg-muted/50">
@@ -546,6 +535,8 @@ function SupplierPage() {
 
               <TableHead className="font-semibold">Status</TableHead>
 
+              <TableHead className="font-semibold">Last Updated</TableHead>
+
               <TableHead className="text-center font-semibold">
                 Actions
               </TableHead>
@@ -553,51 +544,41 @@ function SupplierPage() {
           </TableHeader>
 
           <TableBody>
-            {/* Loading */}
-
             {loading ? (
               <TableRow>
                 <TableCell
-                  colSpan={10}
+                  colSpan={11}
                   className="h-32 text-center text-muted-foreground"
                 >
-                  Loading suppliers...
+                  <div className="flex items-center justify-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Loading suppliers...
+                  </div>
                 </TableCell>
               </TableRow>
             ) : suppliers.length === 0 ? (
-              /* Empty State */
-
               <TableRow>
                 <TableCell
-                  colSpan={10}
+                  colSpan={11}
                   className="h-32 text-center text-muted-foreground"
                 >
-                  <div className="flex flex-col items-center gap-2">
+                  <div className="flex flex-col items-center justify-center gap-2">
                     <Building2 className="h-8 w-8 opacity-40" />
 
-                    <p>No suppliers found.</p>
+                    <p className="font-medium">No suppliers found.</p>
 
                     <p className="text-xs">
-                      Try changing your search or filter criteria.
+                      Try changing your search or status filters.
                     </p>
                   </div>
                 </TableCell>
               </TableRow>
             ) : (
-              /* Supplier Records */
-
               suppliers.map((item, index) => (
-                <TableRow
-                  key={item.id}
-                  className="transition-colors hover:bg-muted/40"
-                >
-                  {/* Row Number */}
-
+                <TableRow key={item.id} className="hover:bg-muted/40">
                   <TableCell className="text-muted-foreground">
                     {(currentPage - 1) * pageSize + index + 1}
                   </TableCell>
-
-                  {/* Supplier Code */}
 
                   <TableCell>
                     <span className="rounded-md bg-muted px-2 py-1 font-mono text-sm font-medium">
@@ -605,114 +586,57 @@ function SupplierPage() {
                     </span>
                   </TableCell>
 
-                  {/* Supplier Name */}
-
                   <TableCell>
-                    <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-2">
                       <span className="font-semibold">{item.name}</span>
 
                       {item.isPrimary && (
-                        <div>
-                          <Badge className="gap-1 text-xs">
-                            <Star className="h-3 w-3" />
-                            Primary Supplier
-                          </Badge>
-                        </div>
+                        <Badge variant="secondary" className="gap-1">
+                          <Star className="h-3 w-3 fill-current" />
+                          Primary
+                        </Badge>
                       )}
                     </div>
                   </TableCell>
 
-                  {/* Contact Person */}
+                  <TableCell>{item.contactPerson || "—"}</TableCell>
 
                   <TableCell>
-                    {item.contactPerson ? (
-                      <div className="flex items-center gap-2 text-sm">
-                        <UserRound className="h-4 w-4 text-muted-foreground" />
+                    <div className="space-y-1 text-sm">
+                      <p>{item.phone || "No phone"}</p>
 
-                        {item.contactPerson}
-                      </div>
-                    ) : (
-                      <span className="text-sm text-muted-foreground">—</span>
-                    )}
-                  </TableCell>
-
-                  {/* Contact Information */}
-
-                  <TableCell>
-                    <div className="flex flex-col gap-2">
-                      {/* Phone */}
-
-                      {item.phone ? (
-                        <div className="flex items-center gap-2 text-sm">
-                          <Phone className="h-3.5 w-3.5 text-muted-foreground" />
-                          {item.phone}
-                        </div>
-                      ) : (
-                        <span className="text-sm text-muted-foreground">
-                          No phone
-                        </span>
-                      )}
-
-                      {/* Email */}
-
-                      {item.email && (
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <Mail className="h-3.5 w-3.5" />
-                          {item.email}
-                        </div>
-                      )}
-
-                      {/* Address */}
+                      <p className="text-muted-foreground">
+                        {item.email || "No email"}
+                      </p>
 
                       {item.address && (
-                        <div className="flex items-start gap-2 text-xs text-muted-foreground">
-                          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-
-                          <span className="max-w-[220px] truncate">
-                            {item.address}
-                          </span>
-                        </div>
+                        <p className="max-w-[200px] truncate text-xs text-muted-foreground">
+                          {item.address}
+                        </p>
                       )}
                     </div>
                   </TableCell>
 
-                  {/* Purchase Orders */}
-
                   <TableCell className="text-center">
-                    <div className="flex items-center justify-center gap-2">
-                      <Wallet className="h-4 w-4 text-muted-foreground" />
-
-                      <span className="font-semibold">
-                        {item._count.purchaseOrders}
-                      </span>
+                    <div className="flex items-center justify-center gap-1">
+                      <ShoppingCart className="h-4 w-4 text-muted-foreground" />
+                      {item._count?.purchaseOrders ?? 0}
                     </div>
                   </TableCell>
 
-                  {/* Fuel Deliveries */}
-
                   <TableCell className="text-center">
-                    <div className="flex items-center justify-center gap-2">
+                    <div className="flex items-center justify-center gap-1">
                       <Truck className="h-4 w-4 text-muted-foreground" />
-
-                      <span className="font-semibold">
-                        {item._count.deliveries}
-                      </span>
+                      {item._count?.deliveries ?? 0}
                     </div>
                   </TableCell>
-
-                  {/* Supplier Payments */}
 
                   <TableCell className="text-center">
-                    <div className="flex items-center justify-center gap-2">
-                      <Fuel className="h-4 w-4 text-muted-foreground" />
-
-                      <span className="font-semibold">
-                        {item._count.payments}
-                      </span>
+                    <div className="flex items-center justify-center gap-1">
+                      <CreditCard className="h-4 w-4 text-muted-foreground" />
+                      {item._count?.payments ?? 0}
                     </div>
                   </TableCell>
-
-                  {/* Supplier Status */}
 
                   <TableCell>
                     <Badge variant={item.isActive ? "default" : "secondary"}>
@@ -720,12 +644,12 @@ function SupplierPage() {
                     </Badge>
                   </TableCell>
 
-                  {/* Actions */}
+                  <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                    {formatDate(item.updatedAt)}
+                  </TableCell>
 
                   <TableCell>
-                    <div className="flex items-center justify-center gap-2">
-                      {/* Edit Supplier */}
-
+                    <div className="flex items-center justify-center gap-1">
                       <Link
                         href={`/dashboard/suppliers/edit-supplier?supplierId=${item.id}`}
                       >
@@ -738,17 +662,15 @@ function SupplierPage() {
                         </Button>
                       </Link>
 
-                      {/* Delete Supplier */}
-
                       <Button
                         variant="ghost"
                         size="icon"
-                        title="Soft delete supplier"
-                        aria-label={`Soft delete ${item.name}`}
-                        disabled={deletingSupplierId !== null}
+                        title="Delete supplier"
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                         onClick={() => openDeleteDialog(item)}
+                        disabled={deletingId !== null}
                       >
-                        <Trash2 className="h-4 w-4 text-destructive" />
+                        <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
                   </TableCell>
@@ -759,112 +681,73 @@ function SupplierPage() {
         </Table>
       </div>
 
-      {/* ============================================ */}
       {/* Pagination */}
-      {/* ============================================ */}
 
       {pagination.totalPages > 0 && (
-        <div className="flex flex-col items-center justify-between gap-3 rounded-lg border bg-background p-3 sm:flex-row">
-          {/* Pagination Information */}
+        <Pagination>
+          <PaginationContent>
+            {/* Previous */}
 
-          <p className="text-sm text-muted-foreground">
-            Showing{" "}
-            <span className="font-semibold text-foreground">
-              {(currentPage - 1) * pageSize + 1}
-            </span>{" "}
-            to{" "}
-            <span className="font-semibold text-foreground">
-              {Math.min(currentPage * pageSize, pagination.totalCount)}
-            </span>{" "}
-            of{" "}
-            <span className="font-semibold text-foreground">
-              {pagination.totalCount}
-            </span>{" "}
-            suppliers
-          </p>
+            <PaginationItem>
+              <PaginationPrevious
+                href={pageHref(Math.max(1, currentPage - 1))}
+                aria-disabled={currentPage <= 1}
+                className={
+                  currentPage <= 1
+                    ? "pointer-events-none opacity-50"
+                    : undefined
+                }
+              />
+            </PaginationItem>
 
-          {/* Pagination Controls */}
+            {/* Page Numbers */}
 
-          <Pagination className="mx-0 w-auto">
-            <PaginationContent>
-              {/* Previous */}
-
-              <PaginationItem>
-                <PaginationPrevious
-                  href={pageHref(Math.max(1, currentPage - 1))}
-                  aria-disabled={currentPage <= 1}
-                  className={
-                    currentPage <= 1
-                      ? "pointer-events-none opacity-50"
-                      : undefined
-                  }
-                />
-              </PaginationItem>
-
-              {/* Page Numbers */}
-
-              {visiblePages.map((page, index) => (
-                <div key={page} className="flex items-center">
-                  {index > 0 && page - visiblePages[index - 1] > 1 && (
-                    <PaginationItem>
-                      <PaginationEllipsis />
-                    </PaginationItem>
-                  )}
-
+            {visiblePages.map((page, index) => (
+              <div key={page} className="flex items-center">
+                {index > 0 && page - visiblePages[index - 1] > 1 && (
                   <PaginationItem>
-                    <PaginationLink
-                      href={pageHref(page)}
-                      isActive={page === currentPage}
-                    >
-                      {page}
-                    </PaginationLink>
+                    <PaginationEllipsis />
                   </PaginationItem>
-                </div>
-              ))}
+                )}
 
-              {/* Next */}
+                <PaginationItem>
+                  <PaginationLink
+                    href={pageHref(page)}
+                    isActive={page === currentPage}
+                  >
+                    {page}
+                  </PaginationLink>
+                </PaginationItem>
+              </div>
+            ))}
 
-              <PaginationItem>
-                <PaginationNext
-                  href={pageHref(
-                    Math.min(pagination.totalPages, currentPage + 1),
-                  )}
-                  aria-disabled={currentPage >= pagination.totalPages}
-                  className={
-                    currentPage >= pagination.totalPages
-                      ? "pointer-events-none opacity-50"
-                      : undefined
-                  }
-                />
-              </PaginationItem>
-            </PaginationContent>
-          </Pagination>
-        </div>
+            {/* Next */}
+
+            <PaginationItem>
+              <PaginationNext
+                href={pageHref(
+                  Math.min(pagination.totalPages, currentPage + 1),
+                )}
+                aria-disabled={currentPage >= pagination.totalPages}
+                className={
+                  currentPage >= pagination.totalPages
+                    ? "pointer-events-none opacity-50"
+                    : undefined
+                }
+              />
+            </PaginationItem>
+          </PaginationContent>
+        </Pagination>
       )}
 
-      {/* ============================================ */}
-      {/* Footer Information */}
-      {/* ============================================ */}
-
-      <div className="flex flex-col gap-1 px-1 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-        <span>Supplier Management</span>
-
-        <span>Last updated: {new Date().toLocaleDateString("en-LK")}</span>
-      </div>
-
-      {/* ============================================ */}
       {/* Delete Supplier Confirmation Dialog */}
-      {/* ============================================ */}
 
       {selectedSupplier && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
           role="presentation"
           onMouseDown={(event) => {
-            if (
-              event.target === event.currentTarget &&
-              deletingSupplierId === null
-            ) {
+            if (event.target === event.currentTarget && deletingId === null) {
               closeDeleteDialog();
             }
           }}
@@ -872,8 +755,8 @@ function SupplierPage() {
           <div
             role="alertdialog"
             aria-modal="true"
-            aria-labelledby="delete-supplier-title"
-            aria-describedby="delete-supplier-description"
+            aria-labelledby="delete-dialog-title"
+            aria-describedby="delete-dialog-description"
             className="w-full max-w-md overflow-hidden rounded-xl border bg-background shadow-2xl"
           >
             {/* Dialog Header */}
@@ -885,7 +768,7 @@ function SupplierPage() {
                 </div>
 
                 <div>
-                  <h2 id="delete-supplier-title" className="text-lg font-bold">
+                  <h2 id="delete-dialog-title" className="text-lg font-bold">
                     Delete Supplier
                   </h2>
 
@@ -898,7 +781,7 @@ function SupplierPage() {
               <Button
                 variant="ghost"
                 size="icon"
-                disabled={deletingSupplierId !== null}
+                disabled={deletingId !== null}
                 onClick={closeDeleteDialog}
                 title="Close dialog"
               >
@@ -909,14 +792,14 @@ function SupplierPage() {
             {/* Dialog Content */}
 
             <div className="space-y-5 p-5">
-              {/* Warning Message */}
+              {/* Warning */}
 
               <div
-                id="delete-supplier-description"
+                id="delete-dialog-description"
                 className="rounded-lg border border-destructive/20 bg-destructive/5 p-3"
               >
                 <div className="flex items-start gap-2">
-                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+                  <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
 
                   <div>
                     <p className="text-sm font-semibold text-destructive">
@@ -924,10 +807,10 @@ function SupplierPage() {
                     </p>
 
                     <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      You are about to remove this supplier from active supplier
-                      lists. Existing purchase orders, deliveries and payment
-                      history will be retained. Please review the supplier
-                      details and verify the supplier name before continuing.
+                      You are about to delete this supplier. Please verify the
+                      supplier name before continuing. Existing transaction
+                      records should be retained according to your supplier
+                      deletion policy.
                     </p>
                   </div>
                 </div>
@@ -945,8 +828,6 @@ function SupplierPage() {
                 </div>
 
                 <div className="space-y-3">
-                  {/* Supplier Name */}
-
                   <div className="flex justify-between gap-3 text-sm">
                     <span className="text-muted-foreground">Supplier Name</span>
 
@@ -954,8 +835,6 @@ function SupplierPage() {
                       {selectedSupplier.name}
                     </span>
                   </div>
-
-                  {/* Supplier Code */}
 
                   <div className="flex justify-between gap-3 text-sm">
                     <span className="text-muted-foreground">Supplier Code</span>
@@ -965,6 +844,27 @@ function SupplierPage() {
                     </span>
                   </div>
 
+                  <div className="flex justify-between gap-3 text-sm">
+                    <span className="text-muted-foreground">
+                      Contact Person
+                    </span>
+
+                    <span className="text-right font-semibold">
+                      {selectedSupplier.contactPerson || "—"}
+                    </span>
+                  </div>
+
+                  <div className="flex justify-between gap-3 text-sm">
+                    <span className="text-muted-foreground">Status</span>
+
+                    <Badge
+                      variant={
+                        selectedSupplier.isActive ? "default" : "secondary"
+                      }
+                    >
+                      {selectedSupplier.isActive ? "ACTIVE" : "INACTIVE"}
+                    </Badge>
+                  </div>
                 </div>
               </div>
 
@@ -973,7 +873,7 @@ function SupplierPage() {
               <div className="space-y-3">
                 <div className="space-y-1">
                   <label
-                    htmlFor="deleteSupplierName"
+                    htmlFor="confirm-supplier-name"
                     className="text-sm font-semibold"
                   >
                     Confirm Supplier Name
@@ -981,36 +881,23 @@ function SupplierPage() {
                   </label>
 
                   <p className="text-xs text-muted-foreground">
-                    To confirm deletion, type the exact supplier name in the box
-                    below.
+                    Type the exact supplier name to confirm deletion.
                   </p>
                 </div>
 
-                {/* Input Field */}
-
                 <input
-                  id="deleteSupplierName"
+                  id="confirm-supplier-name"
                   type="text"
                   autoComplete="off"
-                  autoFocus
                   spellCheck={false}
                   placeholder="Enter supplier name"
-                  value={deleteConfirmationName}
-                  disabled={deletingSupplierId !== null}
+                  value={confirmSupplierName}
+                  disabled={deletingId !== null}
                   onChange={(event) =>
-                    setDeleteConfirmationName(event.target.value)
+                    setConfirmSupplierName(event.target.value)
                   }
-                  onKeyDown={(event) => {
-                    if (
-                      event.key === "Enter" &&
-                      isSupplierNameMatched &&
-                      deletingSupplierId === null
-                    ) {
-                      handleDeleteSupplier();
-                    }
-                  }}
-                  className={`h-10 w-full rounded-md border bg-background px-3 text-sm outline-none transition-all focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 ${
-                    deleteConfirmationName.length > 0 && !isSupplierNameMatched
+                  className={`h-10 w-full rounded-md border bg-background px-3 text-sm outline-none transition-all focus:ring-2 focus:ring-ring ${
+                    confirmSupplierName.length > 0 && !isSupplierNameMatched
                       ? "border-destructive focus:ring-destructive"
                       : isSupplierNameMatched
                         ? "border-green-600 focus:ring-green-600"
@@ -1020,7 +907,7 @@ function SupplierPage() {
 
                 {/* Verification Status */}
 
-                {deleteConfirmationName.length > 0 &&
+                {confirmSupplierName.length > 0 &&
                   (isSupplierNameMatched ? (
                     <div className="flex items-center gap-2 text-xs font-medium text-green-600">
                       <CheckCircle2 className="h-4 w-4" />
@@ -1032,40 +919,27 @@ function SupplierPage() {
                       Supplier name does not match.
                     </div>
                   ))}
-
-                {/* Verification Instruction */}
-
-                {!isSupplierNameMatched && (
-                  <p className="text-xs text-muted-foreground">
-                    The Delete Supplier button will be enabled after the
-                    supplier name is verified.
-                  </p>
-                )}
               </div>
             </div>
 
             {/* Dialog Footer */}
 
             <div className="flex flex-col-reverse gap-2 border-t bg-muted/20 p-5 sm:flex-row sm:justify-end">
-              {/* Cancel */}
-
               <Button
                 variant="outline"
-                disabled={deletingSupplierId !== null}
+                disabled={deletingId !== null}
                 onClick={closeDeleteDialog}
               >
                 Cancel
               </Button>
 
-              {/* Confirm Delete */}
-
               <Button
                 variant="destructive"
-                disabled={deletingSupplierId !== null || !isSupplierNameMatched}
+                disabled={deletingId !== null || !isSupplierNameMatched}
                 onClick={handleDeleteSupplier}
                 className="gap-2"
               >
-                {deletingSupplierId === selectedSupplier.id ? (
+                {deletingId === selectedSupplier.id ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
                     Deleting...
@@ -1085,9 +959,9 @@ function SupplierPage() {
   );
 }
 
-// ----------------------------------------------------
+// --------------------------------------------------
 // Page Wrapper
-// ----------------------------------------------------
+// --------------------------------------------------
 
 export default function SupplierPageWrapper() {
   return (
