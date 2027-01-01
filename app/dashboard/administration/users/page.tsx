@@ -650,7 +650,6 @@ function UserRolesPage() {
 
     if (editingUser && !editingUser.id) {
       toast.error("User ID is missing."); 
-console.error("Invalid editing user:", editingUser);
       return;
     }
 

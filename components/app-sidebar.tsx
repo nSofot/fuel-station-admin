@@ -193,6 +193,12 @@ const administration: NavigationItem[] = [
     href: "/dashboard/administration/users?pageNumber=1&pageSize=10",
     icon: UsersRound,
   },
+  // asignment of permissions to roles will be handled in the user management section, so we don't need a separate navigation item for that
+  {
+    label: "Roles & Permissions",
+    href: "/dashboard/administration/roles?pageNumber=1&pageSize=10",
+    icon: ShieldCheck,
+  },
   {
     label: "Approvals",
     href: "/dashboard/administration/approvals",
